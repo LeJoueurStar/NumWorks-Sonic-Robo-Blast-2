@@ -4418,7 +4418,7 @@ typedef struct
 } state_t;
 
 const extern state_t states[NUMSTATES];
-extern char sprnames[NUMSPRITES + 1][MAXSPRITENAME + 1];
+const extern char sprnames[NUMSPRITES + 1][MAXSPRITENAME + 1];
 extern char spr2names[NUMPLAYERSPRITES][MAXSPRITENAME + 1];
 extern playersprite_t spr2defaults[NUMPLAYERSPRITES];
 extern state_t *astate;

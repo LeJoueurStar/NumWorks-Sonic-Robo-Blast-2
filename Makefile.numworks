@@ -36,7 +36,7 @@ HEADERS = $(wildcard src/*.h src/port/*.h numworks/*.h numworks/common/*.h)
 
 INC = -include numworks/config.h -Isrc -Isrc/port -Inumworks -Inumworks/common
 DEFS = -DNUMWORKS -DEPSILON_XL=1 -DNOEXECINFO -D_LARGEFILE64_SOURCE -DNDEBUG
-ARCH = $(shell $(NWLINK) eadk-cflags-device)
+ARCH = $(strip $(subst ",,$(shell $(NWLINK) eadk-cflags-device)))
 COMMON = $(ARCH) $(INC) $(DEFS) -Os -fno-math-errno -fno-unwind-tables \
   -fno-asynchronous-unwind-tables -fsingle-precision-constant -ffunction-sections \
   -fdata-sections -fwrapv -flto -fno-fat-lto-objects -fvisibility=internal
@@ -46,20 +46,33 @@ LDFLAGS = -Wl,--relocatable -nostartfiles --specs=nano.specs \
   -Wl,--gc-sections -flinker-output=nolto-rel \
   -Wl,-Map=$(BUILD_DIR)/srb2.map
 
-.PHONY: all check clean
+.PHONY: all check clean mini mini-check
 all: $(BUILD_DIR)/srb2.nwa
 
+mini: $(BUILD_DIR)/mini.nwa
+
+mini-check: mini
+	$(Q) $(NWLINK) nwa-bin --ram-length 133652 $(BUILD_DIR)/mini.nwa $(BUILD_DIR)/mini.bin
+
 $(BUILD_DIR)/obj/%.o: src/%.c $(HEADERS)
-	@mkdir -p $(@D)
+	@-mkdir -p $(@D)
 	$(Q) $(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/icon.o: numworks/icon.png
-	@mkdir -p $(@D)
+	@-mkdir -p $(@D)
 	$(Q) $(NWLINK) png-icon-o $< $@
 
 $(BUILD_DIR)/srb2.nwa: $(OBJS) $(BUILD_DIR)/icon.o
-	@echo "LD      $@"
 	$(Q) $(CC) $(CFLAGS) $(LDFLAGS) $^ -lm -o $@
+	$(Q) $(STRIP) $@
+	$(Q) $(SIZE) $@
+
+$(BUILD_DIR)/mini.o: numworks/mini.c $(HEADERS)
+	@-mkdir -p $(@D)
+	$(Q) $(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/mini.nwa: $(BUILD_DIR)/mini.o $(BUILD_DIR)/icon.o
+	$(Q) $(CC) $(CFLAGS) $(LDFLAGS) $^ -o $@
 	$(Q) $(STRIP) $@
 	$(Q) $(SIZE) $@
 

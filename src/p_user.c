@@ -6408,8 +6408,12 @@ static void P_ShootLine(mobj_t *source, mobj_t *dest, fixed_t height)
 
 	seesound = mobjinfo[MT_REDRING].seesound;
 	speed = mobjinfo[MT_REDRING].speed;
+#ifndef NUMWORKS
 	mobjinfo[MT_REDRING].seesound = sfx_None;
 	mobjinfo[MT_REDRING].speed = 20*FRACUNIT;
+#else
+	(void)seesound; (void)speed;
+#endif
 
 	mo = P_SpawnXYZMissile(source, dest, MT_REDRING, source->x, source->y, height);
 
@@ -6445,13 +6449,17 @@ static void P_ShootLine(mobj_t *source, mobj_t *dest, fixed_t height)
 		}
 		else
 		{
+#ifndef NUMWORKS
 			mobjinfo[MT_REDRING].seesound = seesound;
 			mobjinfo[MT_REDRING].speed = speed;
+#endif
 			return;
 		}
 	}
+#ifndef NUMWORKS
 	mobjinfo[MT_REDRING].seesound = seesound;
 	mobjinfo[MT_REDRING].speed = speed;
+#endif
 }
 
 #define MAXDRILLSPEED 14000
