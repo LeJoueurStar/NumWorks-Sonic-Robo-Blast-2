@@ -820,7 +820,11 @@ typedef struct
 //
 
 #ifndef MAXFFLOORS
+#ifdef NUMWORKS
+#define MAXFFLOORS 8
+#else
 #define MAXFFLOORS 40
+#endif
 #endif
 
 //
@@ -987,7 +991,12 @@ typedef struct
 #endif
 } spriteframe_t;
 
+#ifdef NUMWORKS
+/* 256 frames/sprite est trop gros pour la RAM d'une app NumWorks. */
+#define MAXFRAMENUM 64
+#else
 #define MAXFRAMENUM 256
+#endif
 
 //
 // A sprite definition:  a number of animation frames.
