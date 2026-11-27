@@ -22,11 +22,11 @@ C'est un écran titre SRB2 + un petit sprite déplaçable aux flèches (Home/Bac
 
 La cible `all` compile maintenant tous les objets et produit `output/srb2.nwa` (lien relocatable EADK), mais `nwlink nwa-bin` échoue :
 
-- `arm-none-eabi-size output/srb2.nwa` : `text 2164853`, `data 680907`, **`bss 5577858`**
-- RAM disponible pour une app : ordre de 256 Ko (`nwlink nwa-bin` échoue avec « cannot move location counter backwards » ; même avec `--ram-start 0x24000000 --ram-length 524288`, 5,5 Mo de BSS ne tiennent pas)
-- `text` seul dépasse déjà la limite `.bin` du Makefile (2 031 616 octets)
+- `arm-none-eabi-size output/srb2.nwa` après réduction des tables : `text 1796943`, `data 680907`, **`bss 1361890`**
+- `nwlink nwa-bin` échoue encore : `cannot move location counter backwards (from 201f160c to 20040000)` — data+bss ≈ 2,0 Mo, la RAM app est limitée à ~256 Ko (`0x20040000`)
+- `text` passe sous la limite `.bin` du Makefile (2 031 616 octets), mais RAM = data+bss reste impossible
 
-Les gros postes sont des tableaux statiques du moteur (ex. `spriteinfo` ≈ 2,9 Mo de BSS, `states`/`mobjinfo` en flash ≈ 300 Ko, `waypoints`, `tags_*`, `ffloor`, etc.). Réduire ça voudrait dire réécrire le moteur, pas juste terminer la couche `src/port/`.
+Gros postes restants : `spriteinfo` ≈ 215 Ko (après `MAXFRAMENUM=64`), `colormix_lut` ≈ 132 Ko, `mobjHookIds` ≈ 97 Ko, `emblemlocations` ≈ 68 Ko, `ffloor` ≈ 62 Ko, `con_buffer` ≈ 32 Ko, `actionsoverridden` ≈ 32 Ko, plus `data` non-const (`finesine`, `finetangent`, `S_sfx`, `spr2names`, `skincolors`, `gametypedesc`…). Ça demanderait de réécrire/condenser le moteur, pas seulement finir `src/port/`.
 
 ## Corrections faites dans cette branche
 
@@ -35,6 +35,7 @@ Les gros postes sont des tableaux statiques du moteur (ex. `spriteinfo` ≈ 2,9 
 - `src/p_enemy.c`, `src/p_mobj.c`, `src/p_user.c` : écritures temporaires dans `mobjinfo[]` (const en flash) neutralisées sous `NUMWORKS`.
 - `src/tables.h` : `finecosine` déclaré `const extern` comme dans `tables.c`.
 - `src/lua_inputlib.c` : `I_GetCursorPosition(INT32*, INT32*)` appelé avec `INT32`.
+- Réductions `NUMWORKS` : `NUMMOBJFREESLOTS 16`, `MAXTAGS 1023`, waypoints `16×16`, `MAXFFLOORS 8`, `MAXFRAMENUM 64` (BSS 5,58 Mo → 1,36 Mo).
 - `numworks/mini.c` : démo EADK fonctionnelle.
 - `.github/workflows/build-numworks.yml` : build/publie `mini.nwa` / `mini.bin`.
 
