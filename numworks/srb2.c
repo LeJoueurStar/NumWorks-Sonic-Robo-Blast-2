@@ -18,6 +18,7 @@ const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level")))
 #define PI 3.14159265358979323846f
 
 static eadk_color_t fb[W * H];
+enum { ST_TITLE = 0, ST_PLAY = 1, ST_WIN = 2, ST_OVER = 3 };
 
 static inline eadk_color_t rgb(int r, int g, int b) {
     return (eadk_color_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
@@ -167,9 +168,11 @@ static void draw_int(int x, int y, int v, bool large, eadk_color_t fg, eadk_colo
 }
 
 int main(void) {
+    int state = ST_TITLE;
+restart: ;
     float px = 0.0f, py = ground_h(0.0f, 2.0f), pz = 2.0f;
     float yaw = 0.0f, vy = 0.0f, speed = 0.0f;
-    bool grounded = true, rolling = false, win = false;
+    bool grounded = true, rolling = false;
     int rings = 0, invuln = 0, frame = 0;
     bool ring_active[48];
     float ring_x[48], ring_z[48];
@@ -191,7 +194,25 @@ int main(void) {
     while (true) {
         eadk_keyboard_state_t k = eadk_keyboard_scan();
         if (eadk_keyboard_key_down(k, eadk_key_home) || eadk_keyboard_key_down(k, eadk_key_back)) return 0;
-        if (win) {
+        if (state == ST_TITLE) {
+            eadk_display_push_rect_uniform(eadk_screen_rect, rgb(10, 20, 60));
+            draw_text(55, 60, "SRB2 3D", true, rgb(255, 220, 0), rgb(10, 20, 60));
+            draw_text(35, 110, "OK: jouer", false, eadk_color_white, rgb(10, 20, 60));
+            draw_text(25, 135, "fleches: rouler  OK: saut", false, eadk_color_white, rgb(10, 20, 60));
+            draw_text(20, 160, "Shift: roulade  anneaux = vie", false, eadk_color_white, rgb(10, 20, 60));
+            if (eadk_keyboard_key_down(k, eadk_key_ok)) state = ST_PLAY;
+            eadk_timing_msleep(30);
+            continue;
+        }
+        if (state == ST_OVER) {
+            eadk_display_push_rect_uniform(eadk_screen_rect, eadk_color_black);
+            draw_text(60, 80, "GAME OVER", true, rgb(255, 60, 60), eadk_color_black);
+            draw_text(45, 120, "OK: recommencer", false, eadk_color_white, eadk_color_black);
+            if (eadk_keyboard_key_down(k, eadk_key_ok)) goto restart;
+            eadk_timing_msleep(30);
+            continue;
+        }
+        if (state == ST_WIN) {
             eadk_display_push_rect_uniform(eadk_screen_rect, eadk_color_black);
             draw_text(70, 70, "GOAL !", true, rgb(255, 220, 0), eadk_color_black);
             draw_text(40, 110, "anneaux:", false, eadk_color_white, eadk_color_black);
@@ -199,6 +220,7 @@ int main(void) {
             draw_text(40, 130, "temps(s):", false, eadk_color_white, eadk_color_black);
             draw_int(140, 130, frame / 60, false, eadk_color_white, eadk_color_black);
             draw_text(50, 170, "Home/Back: quitter", false, eadk_color_white, eadk_color_black);
+            if (eadk_keyboard_key_down(k, eadk_key_ok)) goto restart;
             eadk_timing_msleep(30);
             continue;
         }
@@ -245,12 +267,13 @@ int main(void) {
             if (dx * dx + dz * dz < 20.0f && dy * dy < 25.0f) {
                 if (rolling || !grounded) { foe_active[i] = false; rings += 5; }
                 else if (invuln == 0) {
-                    rings -= 10; if (rings < 0) rings = 0;
+                    rings = 0;
                     invuln = 90; speed = 0.0f; vy = 6.0f; grounded = false;
+                    state = ST_OVER;
                 }
             }
         }
-        if (pz >= GOAL_Z) win = true;
+        if (pz >= GOAL_Z) state = ST_WIN;
         float camx = px - sinf(yaw) * 14.0f;
         float camz = pz - cosf(yaw) * 14.0f;
         float camy = py + 6.0f;

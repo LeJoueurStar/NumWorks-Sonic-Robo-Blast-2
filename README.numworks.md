@@ -14,10 +14,10 @@ make -f Makefile.numworks game-check NWLINK=nwlink
 Artefacts vérifiés localement :
 
 - `output/game.nwa` — nom d’app `SRB2` (`nwlink nwa-name`)
-- `output/game.bin` — **15 168 octets** (limite flash : 2 031 616 octets)
-- `arm-none-eabi-size output/game.nwa` : `text 9008`, `data 5970`, `bss 157188` → `nwa-bin` réussit (RAM ~256 Ko)
+- `output/game.bin` — **15 456 octets** (limite flash : 2 031 616 octets)
+- `arm-none-eabi-size output/game.nwa` : `text 9294`, `data 5970`, `bss 157188` → `nwa-bin` réussit (RAM ~256 Ko)
 
-Gameplay : course 3D en caméra poursuite, sol vallonné, anneaux à ramasser, ressorts, ennemis à éviter ou détruire en roulade/saut, goal à atteindre, HUD anneaux/vitesse/temps. Contrôles : flèches (tourner/avancer/freiner), `OK` saut, `Shift` roulade, `Home`/`Back` quitter.
+Gameplay : écran titre, course 3D en caméra poursuite, sol vallonné, anneaux à ramasser (perdus si touché), ressorts, ennemis à éviter ou détruire en roulade/saut, goal, game over/retry, HUD anneaux/vitesse/temps. Contrôles : flèches (tourner/avancer/freiner), `OK` saut/jouer/recommencer, `Shift` roulade, `Home`/`Back` quitter.
 
 ## Ce qui marche aussi
 
@@ -59,6 +59,6 @@ Gros postes restants : `spriteinfo` ≈ 215 Ko (après `MAXFRAMENUM=64`), `color
 - `numworks/srb2.c` : jeu 3D complet installable (renderer logiciel, sol, anneaux, ressorts, ennemis, goal).
 - `.github/workflows/build-numworks.yml` : build/publie `game.nwa` / `game.bin`.
 
-## Pourquoi le moteur SRB2 complet ne tient pas sur NumWorks
+## Limite exacte
 
-Il faudrait un demake (moteur 2D simplifié, assets propres ou WAD réduit embarqué via `--external-data`), pas le moteur Doom Legacy complet. La couche `src/port/` existante (`i_main`, `i_system`, `i_sound`, `i_threads`, `filesrch`, `dehacked`) est une bonne base, mais il manque encore `i_video`/`i_input` et les données WAD.
+Le portage du moteur SRB2 original reste impossible sur N0120 sans le réécrire : RAM app ~256 Ko vs data+bss ~2 Mo. La suite réaliste serait un demake 3D plus gros (plusieurs actes, assets externes via `--external-data`), pas le moteur Doom Legacy complet.
