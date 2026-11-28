@@ -23,8 +23,8 @@ jobs:
       - name: Installer nwlink
         run: npm install -g nwlink@1.0.0
 
-      - name: Compiler l'app NumWorks (demake fonctionnel)
-        run: make -f Makefile.numworks mini-check NWLINK=nwlink
+      - name: Compiler le jeu 3D NumWorks (installable)
+        run: make -f Makefile.numworks game-check NWLINK=nwlink
 
       - name: Sauvegarder les fichiers
         if: always()
@@ -32,5 +32,5 @@ jobs:
         with:
           name: srb2-numworks
           path: |
-            output/mini.nwa
-            output/mini.bin
+            output/game.nwa
+            output/game.bin

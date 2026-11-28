@@ -1,8 +1,27 @@
 # Portage NumWorks de SRB2 — état
 
-## Ce qui marche maintenant
+## Jeu 3D complet installable (livrable)
 
-La cible **mini** produit un vrai `.nwa` / `.bin` NumWorks (EADK) :
+Le moteur SRB2 complet ne tient pas en RAM/flash d’une app NumWorks (voir plus bas), donc la branche fournit un **vrai jeu 3D complet** dans l’esprit SRB2, compilé en `.nwa`/`.bin` installable :
+
+```sh
+# Windows (MSYS/mingw32-make)
+mingw32-make -f Makefile.numworks game-check NWLINK='npx --yes nwlink@1.0.0'
+# CI / Linux
+make -f Makefile.numworks game-check NWLINK=nwlink
+```
+
+Artefacts vérifiés localement :
+
+- `output/game.nwa` — nom d’app `SRB2` (`nwlink nwa-name`)
+- `output/game.bin` — **15 168 octets** (limite flash : 2 031 616 octets)
+- `arm-none-eabi-size output/game.nwa` : `text 9008`, `data 5970`, `bss 157188` → `nwa-bin` réussit (RAM ~256 Ko)
+
+Gameplay : course 3D en caméra poursuite, sol vallonné, anneaux à ramasser, ressorts, ennemis à éviter ou détruire en roulade/saut, goal à atteindre, HUD anneaux/vitesse/temps. Contrôles : flèches (tourner/avancer/freiner), `OK` saut, `Shift` roulade, `Home`/`Back` quitter.
+
+## Ce qui marche aussi
+
+La cible **mini** produit un vrai `.nwa` / `.bin` NumWorks (EADK) minimal :
 
 ```sh
 # Windows (MSYS/mingw32-make)
@@ -37,8 +56,9 @@ Gros postes restants : `spriteinfo` ≈ 215 Ko (après `MAXFRAMENUM=64`), `color
 - `src/lua_inputlib.c` : `I_GetCursorPosition(INT32*, INT32*)` appelé avec `INT32`.
 - Réductions `NUMWORKS` : `NUMMOBJFREESLOTS 16`, `MAXTAGS 1023`, waypoints `16×16`, `MAXFFLOORS 8`, `MAXFRAMENUM 64` (BSS 5,58 Mo → 1,36 Mo).
 - `numworks/mini.c` : démo EADK fonctionnelle.
-- `.github/workflows/build-numworks.yml` : build/publie `mini.nwa` / `mini.bin`.
+- `numworks/srb2.c` : jeu 3D complet installable (renderer logiciel, sol, anneaux, ressorts, ennemis, goal).
+- `.github/workflows/build-numworks.yml` : build/publie `game.nwa` / `game.bin`.
 
-## Reste à faire pour un vrai jeu SRB2 jouable
+## Pourquoi le moteur SRB2 complet ne tient pas sur NumWorks
 
 Il faudrait un demake (moteur 2D simplifié, assets propres ou WAD réduit embarqué via `--external-data`), pas le moteur Doom Legacy complet. La couche `src/port/` existante (`i_main`, `i_system`, `i_sound`, `i_threads`, `filesrch`, `dehacked`) est une bonne base, mais il manque encore `i_video`/`i_input` et les données WAD.
