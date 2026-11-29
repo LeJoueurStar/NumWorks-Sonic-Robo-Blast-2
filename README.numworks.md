@@ -14,10 +14,10 @@ make -f Makefile.numworks game-check NWLINK=nwlink
 Artefacts vérifiés localement :
 
 - `output/game.nwa` — nom d’app `SRB2` (`nwlink nwa-name`)
-- `output/game.bin` — **15 468 octets** (limite flash : 2 031 616 octets)
-- `arm-none-eabi-size output/game.nwa` : `text 9306`, `data 5970`, `bss 41988` → `nwa-bin --ram-length 133652` réussit (data+bss ≈ 47 Ko, dans les ~130 Ko réservés aux apps tierces)
+- `output/game.bin` — **15 688 octets** (limite flash : 2 031 616 octets)
+- `arm-none-eabi-size output/game.nwa` : `text 9526`, `data 5970`, `bss 13832` → `nwa-bin --ram-length 133652` réussit (data+bss = **19 802 o**, dans les ~130 Ko réservés aux apps tierces). Rendu **plein écran 320×240 par bandes de 16 lignes** (tampon `320×16` = 10 240 o, pas de framebuffer 150 Ko), technique reprise de Mason363/NumPlay et NumWorks-Super-Mario-64. Fichiers : `game.nwa` = 21 364 o, `game.bin` = 15 688 o, nom `SRB2`.
 
-Gameplay : écran titre, course 3D en caméra poursuite (rendu interne 160×120 centré sur l’écran 320×240), sol vallonné, anneaux à ramasser (perdus si touché), ressorts, ennemis à éviter ou détruire en roulade/saut, goal, game over/retry, HUD anneaux/vitesse/temps. Contrôles : flèches (tourner/avancer/freiner), `OK` saut/jouer/recommencer, `Shift` roulade, `Home`/`Back` quitter.
+Gameplay : écran titre, course 3D en caméra poursuite (**rendu plein écran 320×240**, bandes de 16 lignes poussées avec `eadk_display_push_rect`, inspiré de NumPlay/SM64), sol vallonné, anneaux à ramasser (perdus si touché), ressorts, ennemis à éviter ou détruire en roulade/saut, goal, game over/retry, HUD anneaux/vitesse/temps. Contrôles : flèches (tourner/avancer/freiner), `OK` saut/jouer/recommencer, `Shift` roulade, `Home`/`Back` quitter.
 
 ## Ce qui marche aussi
 

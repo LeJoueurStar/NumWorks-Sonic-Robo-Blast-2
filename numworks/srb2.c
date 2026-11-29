@@ -12,16 +12,21 @@ const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level")))
 
 #define SW EADK_SCREEN_WIDTH
 #define SH EADK_SCREEN_HEIGHT
-/* Rendu interne en 160x120 (tampon 38,4 Ko) puis centré sur l'écran 320x240,
-   pour tenir dans les ~130 Ko de RAM réservés aux apps tierces. */
-#define W 160
-#define H 120
-#define FOCAL 170.0f
+#define W SW
+#define H SH
+#define BAND 16
+#define FOCAL 300.0f
 #define HORIZON (H * 45 / 100)
 #define GOAL_Z 1000.0f
 #define PI 3.14159265358979323846f
 
-static eadk_color_t fb[W * H];
+/* Rendu plein écran 320x240 par bandes de 16 lignes (technique NumPlay/SM64) :
+   pas de framebuffer 150 Ko, seulement W*BAND = 10 240 octets en RAM. */
+static eadk_color_t band[W * BAND];
+static int band_y;
+static inline void putpx(int x, int y, eadk_color_t c) {
+    if (x >= 0 && x < W && y >= band_y && y < band_y + BAND) band[(y - band_y) * W + x] = c;
+}
 enum { ST_TITLE = 0, ST_PLAY = 1, ST_WIN = 2, ST_OVER = 3 };
 
 static inline eadk_color_t rgb(int r, int g, int b) {
@@ -48,14 +53,15 @@ static void fill_tri(int x0, int y0, int x1, int y1, int x2, int y2, eadk_color_
     int maxx = mini3(W - 1, maxi3(x0, x1, x2), W - 1);
     int miny = maxi3(0, mini3(y0, y1, y2), 0);
     int maxy = mini3(H - 1, maxi3(y0, y1, y2), H - 1);
-    if (minx > maxx || miny > maxy) return;
+    if (minx > maxx || maxy < band_y || miny >= band_y + BAND) return;
+    if (miny < band_y) miny = band_y;
+    if (maxy >= band_y + BAND) maxy = band_y + BAND - 1;
     for (int y = miny; y <= maxy; y++) {
-        eadk_color_t *row = fb + y * W;
         for (int x = minx; x <= maxx; x++) {
             if (edge(x0, y0, x1, y1, x, y) >= 0 &&
                 edge(x1, y1, x2, y2, x, y) >= 0 &&
                 edge(x2, y2, x0, y0, x, y) >= 0)
-                row[x] = c;
+                putpx(x, y, c);
         }
     }
 }
@@ -130,16 +136,18 @@ static void draw_circle_billboard(float x, float y, float z, float r, eadk_color
     int y0 = (int)(cy - rp) - 1, y1 = (int)(cy + rp) + 1;
     if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0;
     if (x1 >= W) x1 = W - 1; if (y1 >= H) y1 = H - 1;
+    if (y1 < band_y || y0 >= band_y + BAND) return;
+    if (y0 < band_y) y0 = band_y;
+    if (y1 >= band_y + BAND) y1 = band_y + BAND - 1;
     float r2 = rp * rp, inner = rp * 0.58f, inner2 = inner * inner;
     for (int py = y0; py <= y1; py++) {
-        eadk_color_t *row = fb + py * W;
         for (int px = x0; px <= x1; px++) {
             float dx = px - cx, dy = py - cy;
             float d2 = dx * dx + dy * dy;
             if (ring) {
-                if (d2 <= r2 && d2 >= inner2) row[px] = shade(c, 0.75f + 0.25f * (1.0f - dy / rp));
+                if (d2 <= r2 && d2 >= inner2) putpx(px, py, shade(c, 0.75f + 0.25f * (1.0f - dy / rp)));
             } else if (d2 <= r2) {
-                row[px] = shade(c, 0.65f + 0.35f * (1.0f - dy / rp));
+                putpx(px, py, shade(c, 0.65f + 0.35f * (1.0f - dy / rp)));
             }
         }
     }
@@ -156,9 +164,12 @@ static void draw_goal(float camx, float camy, float camz, float yaw) {
     int y0 = (int)(cy - hp * 0.5f), y1 = (int)(cy + hp * 0.5f);
     if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0;
     if (x1 >= W) x1 = W - 1; if (y1 >= H) y1 = H - 1;
+    if (y1 < band_y || y0 >= band_y + BAND) return;
+    if (y0 < band_y) y0 = band_y;
+    if (y1 >= band_y + BAND) y1 = band_y + BAND - 1;
     for (int py = y0; py <= y1; py++)
         for (int px = x0; px <= x1; px++)
-            fb[py * W + px] = (((px / 4) + (py / 4)) & 1) ? eadk_color_white : eadk_color_black;
+            putpx(px, py, (((px / 4) + (py / 4)) & 1) ? eadk_color_white : eadk_color_black);
 }
 static void draw_text(int x, int y, const char *s, bool large, eadk_color_t fg, eadk_color_t bg) {
     eadk_display_draw_string(s, (eadk_point_t){x, y}, large, fg, bg);
@@ -281,11 +292,6 @@ restart: ;
         float camx = px - sinf(yaw) * 14.0f;
         float camz = pz - cosf(yaw) * 14.0f;
         float camy = py + 6.0f;
-        for (int y = 0; y < H; y++) {
-            eadk_color_t c = (y < HORIZON) ? shade(rgb(90, 160, 255), 1.0f - (float)y / HORIZON * 0.35f) : rgb(40, 90, 40);
-            for (int x = 0; x < W; x++) fb[y * W + x] = c;
-        }
-        draw_ground(camx, camz, yaw);
         nobjs = 0;
         for (int i = 0; i < 48; i++) if (ring_active[i]) add_obj(0, ring_x[i], ground_h(ring_x[i], ring_z[i]) + 3.0f, ring_z[i], 3.0f, true, 0);
         for (int i = 0; i < 10; i++) if (spring_active[i]) add_obj(1, 0.0f, ground_h(0.0f, spring_z[i]) + 1.5f, spring_z[i], 2.5f, true, 0);
@@ -293,19 +299,26 @@ restart: ;
         add_obj(3, 0.0f, ground_h(0.0f, GOAL_Z) + 9.0f, GOAL_Z, 0.0f, true, 0);
         for (int i = 0; i < nobjs; i++) {
             float fx = sinf(yaw), fz = cosf(yaw);
-            objs[i].phase = (objs[i].x - camx) * fx + (objs[i].z - camz) * fz; /* zc tri */
+            objs[i].phase = (objs[i].x - camx) * fx + (objs[i].z - camz) * fz;
         }
         for (int i = 1; i < nobjs; i++) { obj_t t = objs[i]; int j = i - 1; while (j >= 0 && objs[j].phase < t.phase) { objs[j + 1] = objs[j]; j--; } objs[j + 1] = t; }
-        for (int i = 0; i < nobjs; i++) {
-            obj_t *o = &objs[i];
-            if (o->type == 0) draw_circle_billboard(o->x, o->y, o->z, o->r, rgb(255, 210, 0), true, camx, camy, camz, yaw);
-            else if (o->type == 1) draw_circle_billboard(o->x, o->y, o->z, o->r, rgb(255, 240, 60), false, camx, camy, camz, yaw);
-            else if (o->type == 2) draw_circle_billboard(o->x, o->y, o->z, o->r, rgb(220, 40, 40), false, camx, camy, camz, yaw);
+        for (band_y = 0; band_y < H; band_y += BAND) {
+            for (int yy = 0; yy < BAND; yy++) {
+                int y = band_y + yy;
+                eadk_color_t c = (y < HORIZON) ? shade(rgb(90, 160, 255), 1.0f - (float)y / HORIZON * 0.35f) : rgb(40, 90, 40);
+                for (int x = 0; x < W; x++) band[yy * W + x] = c;
+            }
+            draw_ground(camx, camz, yaw);
+            for (int i = 0; i < nobjs; i++) {
+                obj_t *o = &objs[i];
+                if (o->type == 0) draw_circle_billboard(o->x, o->y, o->z, o->r, rgb(255, 210, 0), true, camx, camy, camz, yaw);
+                else if (o->type == 1) draw_circle_billboard(o->x, o->y, o->z, o->r, rgb(255, 240, 60), false, camx, camy, camz, yaw);
+                else if (o->type == 2) draw_circle_billboard(o->x, o->y, o->z, o->r, rgb(220, 40, 40), false, camx, camy, camz, yaw);
+            }
+            draw_goal(camx, camy, camz, yaw);
+            draw_circle_billboard(px, py + 2.5f, pz, 2.4f, rolling ? rgb(255, 255, 255) : rgb(40, 80, 255), false, camx, camy, camz, yaw);
+            eadk_display_push_rect((eadk_rect_t){0, band_y, W, BAND}, band);
         }
-        draw_goal(camx, camy, camz, yaw);
-        draw_circle_billboard(px, py + 2.5f, pz, 2.4f, rolling ? rgb(255, 255, 255) : rgb(40, 80, 255), false, camx, camy, camz, yaw);
-        eadk_display_push_rect_uniform(eadk_screen_rect, eadk_color_black);
-        eadk_display_push_rect((eadk_rect_t){(SW - W) / 2, (SH - H) / 2, W, H}, fb);
         draw_text(6, 6, "SRB2 3D", true, eadk_color_white, rgb(20, 40, 90));
         draw_text(6, 30, "anneaux:", false, eadk_color_white, rgb(20, 40, 90));
         draw_int(70, 30, rings, false, rgb(255, 255, 0), rgb(20, 40, 90));
