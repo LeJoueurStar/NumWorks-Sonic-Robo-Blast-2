@@ -6,6 +6,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include "title.h"
 
 const char eadk_app_name[] __attribute__((section(".rodata.eadk_app_name"))) = "SRB2";
 const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level"))) = 0;
@@ -17,13 +18,14 @@ const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level")))
 #define BAND 16
 #define FOCAL 300.0f
 #define HORIZON (H * 45 / 100)
-#define GOAL_Z 1000.0f
+/* goal_z est une globale (par acte) definie plus bas */
 #define PI 3.14159265358979323846f
 
 /* Rendu plein écran 320x240 par bandes de 16 lignes (technique NumPlay/SM64) :
    pas de framebuffer 150 Ko, seulement W*BAND = 10 240 octets en RAM. */
 static eadk_color_t band[W * BAND];
 static int band_y;
+static float goal_z = 1000.0f;
 static inline void putpx(int x, int y, eadk_color_t c) {
     if (x >= 0 && x < W && y >= band_y && y < band_y + BAND) band[(y - band_y) * W + x] = c;
 }
@@ -118,10 +120,10 @@ static void draw_ground(float camx, float camz, float yaw) {
     }
 }
 typedef struct { float x, y, z, r; int type; bool active; float phase; } obj_t;
-static obj_t objs[128];
+static obj_t objs[512];
 static int nobjs;
 static void add_obj(int type, float x, float y, float z, float r, bool active, float phase) {
-    if (nobjs < 128) { objs[nobjs++] = (obj_t){x, y, z, r, type, active, phase}; }
+    if (nobjs < 512) { objs[nobjs++] = (obj_t){x, y, z, r, type, active, phase}; }
 }
 static void draw_circle_billboard(float x, float y, float z, float r, eadk_color_t c, bool ring,
                                   float camx, float camy, float camz, float yaw) {
@@ -153,11 +155,11 @@ static void draw_circle_billboard(float x, float y, float z, float r, eadk_color
     }
 }
 static void draw_goal(float camx, float camy, float camz, float yaw) {
-    float gy = ground_h(0.0f, GOAL_Z);
+    float gy = ground_h(0.0f, goal_z);
     float cx, cy;
-    if (!project(0.0f, gy + 9.0f, GOAL_Z, camx, camy, camz, yaw, &cx, &cy)) return;
+    if (!project(0.0f, gy + 9.0f, goal_z, camx, camy, camz, yaw, &cx, &cy)) return;
     float fx = sinf(yaw), fz = cosf(yaw);
-    float zc = (0.0f - camx) * fx + (GOAL_Z - camz) * fz;
+    float zc = (0.0f - camx) * fx + (goal_z - camz) * fz;
     if (zc < 2.0f) return;
     float wp = FOCAL * 44.0f / zc, hp = FOCAL * 18.0f / zc;
     int x0 = (int)(cx - wp * 0.5f), x1 = (int)(cx + wp * 0.5f);
@@ -182,39 +184,57 @@ static void draw_int(int x, int y, int v, bool large, eadk_color_t fg, eadk_colo
     draw_text(x, y, b + i + 1, large, fg, bg);
 }
 
+static void draw_title_image(void) {
+    for (int y = 0; y < H; y += BAND)
+        eadk_display_push_rect((eadk_rect_t){0, y, W, BAND}, (const eadk_color_t *)(title_img + y * W));
+}
+#define ACTS 3
+#define MAXRINGS 160
+#define MAXSPRINGS 24
+#define MAXFOES 48
+#define MAXOBJS 512
+static const int act_len[ACTS] = {1000, 1600, 2400};
+static const int act_rings[ACTS] = {64, 96, 140};
+static const int act_springs[ACTS] = {10, 14, 20};
+static const int act_foes[ACTS] = {14, 22, 32};
+static int act = 0, msg_t = 0;
+static float px, py, pz, yaw, vy, speed;
+static bool grounded, rolling;
+static int rings, invuln, frame;
+static bool ring_active[MAXRINGS];
+static float ring_x[MAXRINGS], ring_z[MAXRINGS];
+static bool spring_active[MAXSPRINGS];
+static float spring_z[MAXSPRINGS];
+static bool foe_active[MAXFOES];
+static float foe_z[MAXFOES], foe_phase[MAXFOES];
+static void reset_level(int a) {
+    act = a; goal_z = (float)act_len[a];
+    px = 0.0f; py = ground_h(0.0f, 2.0f); pz = 2.0f;
+    yaw = 0.0f; vy = 0.0f; speed = 0.0f;
+    grounded = true; rolling = false;
+    rings = 0; invuln = 0; frame = 0; msg_t = 120;
+    int rn = act_rings[a];
+    for (int i = 0; i < MAXRINGS; i++) {
+        ring_active[i] = i < rn;
+        if (ring_active[i]) { ring_z[i] = 30.0f + (float)i * (goal_z - 80.0f) / rn; ring_x[i] = 18.0f * sinf(i * 0.7f + act * 2.1f); }
+    }
+    int sn = act_springs[a];
+    for (int i = 0; i < MAXSPRINGS; i++) { spring_active[i] = i < sn; spring_z[i] = 120.0f + (float)i * (goal_z - 160.0f) / sn; }
+    int fn = act_foes[a];
+    for (int i = 0; i < MAXFOES; i++) { foe_active[i] = i < fn; foe_z[i] = 80.0f + (float)i * (goal_z - 120.0f) / fn; foe_phase[i] = i * 0.45f; }
+}
 int main(void) {
     int state = ST_TITLE;
-restart: ;
-    float px = 0.0f, py = ground_h(0.0f, 2.0f), pz = 2.0f;
-    float yaw = 0.0f, vy = 0.0f, speed = 0.0f;
-    bool grounded = true, rolling = false;
-    int rings = 0, invuln = 0, frame = 0;
-    bool ring_active[48];
-    float ring_x[48], ring_z[48];
-    for (int i = 0; i < 48; i++) {
-        ring_z[i] = 30.0f + i * 20.0f;
-        ring_x[i] = 18.0f * sinf(i * 0.7f);
-        ring_active[i] = true;
-    }
-    bool spring_active[10];
-    float spring_z[10];
-    for (int i = 0; i < 10; i++) { spring_z[i] = 120.0f + i * 90.0f; spring_active[i] = true; }
-    bool foe_active[14];
-    float foe_z[14], foe_phase[14];
-    for (int i = 0; i < 14; i++) {
-        foe_z[i] = 80.0f + i * 65.0f;
-        foe_phase[i] = i * 0.45f;
-        foe_active[i] = true;
-    }
+    reset_level(0);
     while (true) {
         eadk_keyboard_state_t k = eadk_keyboard_scan();
         if (eadk_keyboard_key_down(k, eadk_key_home) || eadk_keyboard_key_down(k, eadk_key_back)) return 0;
         if (state == ST_TITLE) {
-            eadk_display_push_rect_uniform(eadk_screen_rect, rgb(10, 20, 60));
+            draw_title_image();
             draw_text(55, 60, "SRB2 3D", true, rgb(255, 220, 0), rgb(10, 20, 60));
             draw_text(35, 110, "OK: jouer", false, eadk_color_white, rgb(10, 20, 60));
             draw_text(25, 135, "fleches: rouler  OK: saut", false, eadk_color_white, rgb(10, 20, 60));
-            draw_text(20, 160, "Shift: roulade  anneaux = vie", false, eadk_color_white, rgb(10, 20, 60));
+            draw_text(20, 160, "3 actes  Shift: roulade  anneaux = vie", false, eadk_color_white, rgb(10, 20, 60));
             if (eadk_keyboard_key_down(k, eadk_key_ok)) state = ST_PLAY;
             eadk_timing_msleep(30);
             continue;
@@ -223,7 +243,7 @@ restart: ;
             eadk_display_push_rect_uniform(eadk_screen_rect, eadk_color_black);
             draw_text(60, 80, "GAME OVER", true, rgb(255, 60, 60), eadk_color_black);
             draw_text(45, 120, "OK: recommencer", false, eadk_color_white, eadk_color_black);
-            if (eadk_keyboard_key_down(k, eadk_key_ok)) goto restart;
+            if (eadk_keyboard_key_down(k, eadk_key_ok)) { state = ST_TITLE; reset_level(0); }
             eadk_timing_msleep(30);
             continue;
         }
@@ -235,7 +255,7 @@ restart: ;
             draw_text(40, 130, "temps(s):", false, eadk_color_white, eadk_color_black);
             draw_int(140, 130, frame / 60, false, eadk_color_white, eadk_color_black);
             draw_text(50, 170, "Home/Back: quitter", false, eadk_color_white, eadk_color_black);
-            if (eadk_keyboard_key_down(k, eadk_key_ok)) goto restart;
+            if (eadk_keyboard_key_down(k, eadk_key_ok)) { state = ST_TITLE; reset_level(0); }
             eadk_timing_msleep(30);
             continue;
         }
@@ -259,13 +279,13 @@ restart: ;
         float gh = ground_h(px, pz);
         if (py <= gh) { py = gh; vy = 0.0f; grounded = true; } else grounded = false;
         if (invuln > 0) invuln--;
-        for (int i = 0; i < 48; i++) {
+        for (int i = 0; i < MAXRINGS; i++) {
             if (!ring_active[i]) continue;
             float ry = ground_h(ring_x[i], ring_z[i]) + 3.0f;
             float dx = px - ring_x[i], dz = pz - ring_z[i], dy = py - ry;
             if (dx * dx + dz * dz < 16.0f && dy * dy < 30.0f) { ring_active[i] = false; rings++; }
         }
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < MAXSPRINGS; i++) {
             if (!spring_active[i]) continue;
             float sy = ground_h(0.0f, spring_z[i]);
             float dx = px - 0.0f, dz = pz - spring_z[i];
@@ -274,7 +294,7 @@ restart: ;
                 if (speed < 5.2f) speed = 5.2f;
             }
         }
-        for (int i = 0; i < 14; i++) {
+        for (int i = 0; i < MAXFOES; i++) {
             if (!foe_active[i]) continue;
             float fx = 16.0f * sinf(frame * 0.02f + foe_phase[i]);
             float fy = ground_h(fx, foe_z[i]) + 2.2f;
@@ -288,15 +308,15 @@ restart: ;
                 }
             }
         }
-        if (pz >= GOAL_Z) state = ST_WIN;
+        if (pz >= goal_z) { if (act < ACTS - 1) reset_level(act + 1); else state = ST_WIN; }
         float camx = px - sinf(yaw) * 14.0f;
         float camz = pz - cosf(yaw) * 14.0f;
         float camy = py + 6.0f;
         nobjs = 0;
-        for (int i = 0; i < 48; i++) if (ring_active[i]) add_obj(0, ring_x[i], ground_h(ring_x[i], ring_z[i]) + 3.0f, ring_z[i], 3.0f, true, 0);
-        for (int i = 0; i < 10; i++) if (spring_active[i]) add_obj(1, 0.0f, ground_h(0.0f, spring_z[i]) + 1.5f, spring_z[i], 2.5f, true, 0);
-        for (int i = 0; i < 14; i++) if (foe_active[i]) add_obj(2, 16.0f * sinf(frame * 0.02f + foe_phase[i]), ground_h(16.0f * sinf(frame * 0.02f + foe_phase[i]), foe_z[i]) + 2.2f, foe_z[i], 2.6f, true, foe_phase[i]);
-        add_obj(3, 0.0f, ground_h(0.0f, GOAL_Z) + 9.0f, GOAL_Z, 0.0f, true, 0);
+        for (int i = 0; i < MAXRINGS; i++) if (ring_active[i]) add_obj(0, ring_x[i], ground_h(ring_x[i], ring_z[i]) + 3.0f, ring_z[i], 3.0f, true, 0);
+        for (int i = 0; i < MAXSPRINGS; i++) if (spring_active[i]) add_obj(1, 0.0f, ground_h(0.0f, spring_z[i]) + 1.5f, spring_z[i], 2.5f, true, 0);
+        for (int i = 0; i < MAXFOES; i++) if (foe_active[i]) add_obj(2, 16.0f * sinf(frame * 0.02f + foe_phase[i]), ground_h(16.0f * sinf(frame * 0.02f + foe_phase[i]), foe_z[i]) + 2.2f, foe_z[i], 2.6f, true, foe_phase[i]);
+        add_obj(3, 0.0f, ground_h(0.0f, goal_z) + 9.0f, goal_z, 0.0f, true, 0);
         for (int i = 0; i < nobjs; i++) {
             float fx = sinf(yaw), fz = cosf(yaw);
             objs[i].phase = (objs[i].x - camx) * fx + (objs[i].z - camz) * fz;
@@ -326,6 +346,12 @@ restart: ;
         draw_int(215, 30, (int)(speed * 10.0f), false, eadk_color_white, rgb(20, 40, 90));
         draw_text(6, 48, "fleches: tourner/avancer  OK: saut  Shift: roulade", false, eadk_color_white, rgb(20, 40, 90));
         if (invuln > 0) draw_text(250, 6, "!", true, rgb(255, 0, 0), rgb(20, 40, 90));
+        draw_text(250, 30, "ACT", false, eadk_color_white, rgb(20, 40, 90));
+        draw_int(285, 30, act + 1, false, rgb(255, 220, 0), rgb(20, 40, 90));
+        if (msg_t > 0) {
+            msg_t--;
+            draw_text(act == 0 ? 100 : 110, 100, act == 0 ? "ACT 1" : (act == 1 ? "ACT 2" : "ACT 3"), true, rgb(255, 220, 0), rgb(10, 20, 60));
+        }
         frame++;
         eadk_timing_msleep(16);
     }

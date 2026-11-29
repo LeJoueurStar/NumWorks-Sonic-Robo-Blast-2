@@ -13,11 +13,11 @@ make -f Makefile.numworks game-check NWLINK=nwlink
 
 Artefacts vérifiés localement :
 
-- `output/game.nwa` — nom d’app `SRB2` (`nwlink nwa-name`)
-- `output/game.bin` — **15 688 octets** (limite flash : 2 031 616 octets)
-- `arm-none-eabi-size output/game.nwa` : `text 9526`, `data 5970`, `bss 13832` → `nwa-bin --ram-length 133652` réussit (data+bss = **19 802 o**, dans les ~130 Ko réservés aux apps tierces). Rendu **plein écran 320×240 par bandes de 16 lignes** (tampon `320×16` = 10 240 o, pas de framebuffer 150 Ko), technique reprise de Mason363/NumPlay et NumWorks-Super-Mario-64. Fichiers : `game.nwa` = 21 364 o, `game.bin` = 15 688 o, nom `SRB2`.
+- `output/game.nwa` — nom d’app `SRB2` (`nwlink nwa-name`), **179 104 octets**
+- `output/game.bin` — **170 372 octets** (limite flash : 2 031 616 octets)
+- `arm-none-eabi-size output/game.nwa` : `text 164209`, `data 5974`, `bss 26622` → `nwa-bin --ram-length 133652` réussit (**data+bss = 32 596 o** < 133 652 o). Le `text` inclut une image titre 320×240 embarquée en read-only flash (`numworks/title.h`, 153 600 o) : la taille vient de la flash, pas de la RAM. Rendu jeu **plein écran 320×240 par bandes de 16 lignes** (tampon `320×16` = 10 240 o), technique Mason363/NumPlay + SM64.
 
-Gameplay : écran titre, course 3D en caméra poursuite (**rendu plein écran 320×240**, bandes de 16 lignes poussées avec `eadk_display_push_rect`, inspiré de NumPlay/SM64), sol vallonné, anneaux à ramasser (perdus si touché), ressorts, ennemis à éviter ou détruire en roulade/saut, goal, game over/retry, HUD anneaux/vitesse/temps. Contrôles : flèches (tourner/avancer/freiner), `OK` saut/jouer/recommencer, `Shift` roulade, `Home`/`Back` quitter.
+Gameplay : **3 actes complets** (longueurs 1000/1600/2400 ; 64/96/140 anneaux, 10/14/20 ressorts, 14/22/32 ennemis), écran titre avec image 320×240 embarquée, course 3D caméra poursuite **plein écran 320×240** en bandes de 16 lignes, sol vallonné, anneaux (perdus si touché sans anneaux), ressorts, ennemis (détruits en roulade/saut = +5 anneaux), goal par acte, HUD act/anneaux/vitesse/temps, game over/retry, écran de victoire. Contrôles : flèches (tourner/avancer/freiner), `OK` saut/jouer/recommencer, `Shift` roulade, `Home`/`Back` quitter.
 
 ## Ce qui marche aussi
 
