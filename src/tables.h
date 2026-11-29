@@ -29,7 +29,7 @@
 extern fixed_t finesine[5*FINEANGLES/4];
 
 // Re-use data, is just PI/2 phase shift.
-extern fixed_t *finecosine;
+const extern fixed_t *finecosine;
 
 // Effective size is 4096.
 extern fixed_t finetangent[FINEANGLES/2];

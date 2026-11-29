@@ -9899,9 +9899,15 @@ static void P_FiringThink(mobj_t *mobj)
 			fixed_t oldval = mobjinfo[mobj->extravalue1].speed;
 
 			mobj->angle = R_PointToAngle2(mobj->x, mobj->y, mobj->target->x + mobj->target->momx, mobj->target->y + mobj->target->momy);
+#ifndef NUMWORKS
 			mobjinfo[mobj->extravalue1].speed = FixedMul(60*FRACUNIT, mobj->scale);
+#endif
 			missile = P_SpawnMissile(mobj, mobj->target, mobj->extravalue1);
+#ifndef NUMWORKS
 			mobjinfo[mobj->extravalue1].speed = oldval;
+#else
+			(void)oldval;
+#endif
 		}
 		else
 		{

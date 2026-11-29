@@ -22047,6 +22047,11 @@ skincolor_t skincolors[MAXSKINCOLORS] = {
   */
 void P_PatchInfoTables(void)
 {
+#ifdef NUMWORKS
+	/* Tables const en flash : ne pas réécrire les slots libres. */
+	(void)0;
+	return;
+#else
 	INT32 i;
 	char *tempname;
 
@@ -22077,6 +22082,7 @@ void P_PatchInfoTables(void)
 	}
 	for (i = MT_FIRSTFREESLOT; i <= MT_LASTFREESLOT; i++)
 		mobjinfo[i].doomednum = -1;
+#endif
 }
 
 #ifdef ALLOW_RESETDATA

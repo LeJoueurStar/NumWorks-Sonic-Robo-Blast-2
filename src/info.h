@@ -574,7 +574,13 @@ void A_ChangeHeight(void *actor);
 extern int actionsoverridden[NUMACTIONS][MAX_ACTION_RECURSION];
 
 // ratio of states to sprites to mobj types is roughly 6 : 1 : 1
+#ifdef NUMWORKS
+/* Sur NumWorks, les 1024 slots libres par défaut explosent la RAM/flash :
+ * SRB2 n'en a pas besoin sans DEHACKED/mods. */
+#define NUMMOBJFREESLOTS 16
+#else
 #define NUMMOBJFREESLOTS 1024
+#endif
 #define NUMSPRITEFREESLOTS NUMMOBJFREESLOTS
 #define NUMSTATEFREESLOTS (NUMMOBJFREESLOTS*8)
 #define MAXSPRITENAME 64
@@ -4418,7 +4424,7 @@ typedef struct
 } state_t;
 
 const extern state_t states[NUMSTATES];
-extern char sprnames[NUMSPRITES + 1][MAXSPRITENAME + 1];
+const extern char sprnames[NUMSPRITES + 1][MAXSPRITENAME + 1];
 extern char spr2names[NUMPLAYERSPRITES][MAXSPRITENAME + 1];
 extern playersprite_t spr2defaults[NUMPLAYERSPRITES];
 extern state_t *astate;

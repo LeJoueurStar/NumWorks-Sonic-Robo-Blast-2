@@ -3209,10 +3209,12 @@ void A_SkullAttack(void *data)
 		static INT32 k;/* static for (at least) GCC 9.1 weirdness */
 		angle_t testang = 0;
 
+#ifndef NUMWORKS
 		mobjinfo[MT_RAY].spawnstate = S_INVISIBLE;
 		mobjinfo[MT_RAY].flags = MF_NOGRAVITY|MF_NOTHINK|MF_NOCLIPTHING|MF_NOBLOCKMAP;
 		mobjinfo[MT_RAY].radius = mobjinfo[actor->type].radius;
 		mobjinfo[MT_RAY].height = mobjinfo[actor->type].height;
+#endif
 
 		if (P_RandomChance(FRACUNIT/2)) // port priority 1?
 		{
@@ -3256,10 +3258,14 @@ void A_SkullAttack(void *data)
 
 #undef dostuff
 
+#ifndef NUMWORKS
 		mobjinfo[MT_RAY].spawnstate = oldspawnstate;
 		mobjinfo[MT_RAY].flags = oldflags;
 		mobjinfo[MT_RAY].radius = oldradius;
 		mobjinfo[MT_RAY].height = oldheight;
+#else
+		(void)oldspawnstate; (void)oldflags; (void)oldradius; (void)oldheight;
+#endif
 	}
 
 	an = actor->angle >> ANGLETOFINESHIFT;

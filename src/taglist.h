@@ -17,7 +17,11 @@
 #include "doomtype.h"
 
 typedef INT16 mtag_t;
+#ifdef NUMWORKS
+#define MAXTAGS 1023
+#else
 #define MAXTAGS UINT16_MAX
+#endif
 #define MTAG_GLOBAL -1
 
 /// Multitag list. Each taggable element will have its own taglist.
