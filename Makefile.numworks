@@ -57,7 +57,7 @@ mini-check: mini
 game: $(BUILD_DIR)/game.nwa
 
 game-check: game
-	$(Q) $(NWLINK) nwa-bin $(BUILD_DIR)/game.nwa $(BUILD_DIR)/game.bin
+	$(Q) $(NWLINK) nwa-bin --ram-length 133652 $(BUILD_DIR)/game.nwa $(BUILD_DIR)/game.bin
 	$(Q) $(SIZE) $(BUILD_DIR)/game.nwa
 
 $(BUILD_DIR)/obj/%.o: src/%.c $(HEADERS)

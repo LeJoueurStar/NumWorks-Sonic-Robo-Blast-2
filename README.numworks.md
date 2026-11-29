@@ -14,10 +14,10 @@ make -f Makefile.numworks game-check NWLINK=nwlink
 Artefacts vérifiés localement :
 
 - `output/game.nwa` — nom d’app `SRB2` (`nwlink nwa-name`)
-- `output/game.bin` — **15 456 octets** (limite flash : 2 031 616 octets)
-- `arm-none-eabi-size output/game.nwa` : `text 9294`, `data 5970`, `bss 157188` → `nwa-bin` réussit (RAM ~256 Ko)
+- `output/game.bin` — **15 468 octets** (limite flash : 2 031 616 octets)
+- `arm-none-eabi-size output/game.nwa` : `text 9306`, `data 5970`, `bss 41988` → `nwa-bin --ram-length 133652` réussit (data+bss ≈ 47 Ko, dans les ~130 Ko réservés aux apps tierces)
 
-Gameplay : écran titre, course 3D en caméra poursuite, sol vallonné, anneaux à ramasser (perdus si touché), ressorts, ennemis à éviter ou détruire en roulade/saut, goal, game over/retry, HUD anneaux/vitesse/temps. Contrôles : flèches (tourner/avancer/freiner), `OK` saut/jouer/recommencer, `Shift` roulade, `Home`/`Back` quitter.
+Gameplay : écran titre, course 3D en caméra poursuite (rendu interne 160×120 centré sur l’écran 320×240), sol vallonné, anneaux à ramasser (perdus si touché), ressorts, ennemis à éviter ou détruire en roulade/saut, goal, game over/retry, HUD anneaux/vitesse/temps. Contrôles : flèches (tourner/avancer/freiner), `OK` saut/jouer/recommencer, `Shift` roulade, `Home`/`Back` quitter.
 
 ## Ce qui marche aussi
 
@@ -42,7 +42,7 @@ C'est un écran titre SRB2 + un petit sprite déplaçable aux flèches (Home/Bac
 La cible `all` compile maintenant tous les objets et produit `output/srb2.nwa` (lien relocatable EADK), mais `nwlink nwa-bin` échoue :
 
 - `arm-none-eabi-size output/srb2.nwa` après réduction des tables : `text 1796943`, `data 680907`, **`bss 1361890`**
-- `nwlink nwa-bin` échoue encore : `cannot move location counter backwards (from 201f160c to 20040000)` — data+bss ≈ 2,0 Mo, la RAM app est limitée à ~256 Ko (`0x20040000`)
+- `nwlink nwa-bin --ram-length 133652` échoue encore : `cannot move location counter backwards (from 201f160c to 20040000)` — data+bss ≈ 2,0 Mo, la RAM app tierce est ~130 Ko
 - `text` passe sous la limite `.bin` du Makefile (2 031 616 octets), mais RAM = data+bss reste impossible
 
 Gros postes restants : `spriteinfo` ≈ 215 Ko (après `MAXFRAMENUM=64`), `colormix_lut` ≈ 132 Ko, `mobjHookIds` ≈ 97 Ko, `emblemlocations` ≈ 68 Ko, `ffloor` ≈ 62 Ko, `con_buffer` ≈ 32 Ko, `actionsoverridden` ≈ 32 Ko, plus `data` non-const (`finesine`, `finetangent`, `S_sfx`, `spr2names`, `skincolors`, `gametypedesc`…). Ça demanderait de réécrire/condenser le moteur, pas seulement finir `src/port/`.
@@ -61,4 +61,4 @@ Gros postes restants : `spriteinfo` ≈ 215 Ko (après `MAXFRAMENUM=64`), `color
 
 ## Limite exacte
 
-Le portage du moteur SRB2 original reste impossible sur N0120 sans le réécrire : RAM app ~256 Ko vs data+bss ~2 Mo. La suite réaliste serait un demake 3D plus gros (plusieurs actes, assets externes via `--external-data`), pas le moteur Doom Legacy complet.
+Le portage du moteur SRB2 original reste impossible sur N0120 sans le réécrire : RAM app tierce ~130 Ko vs data+bss ~2 Mo. La suite réaliste serait un demake 3D plus gros (plusieurs actes, assets externes via `--external-data`), pas le moteur Doom Legacy complet.

@@ -10,8 +10,12 @@
 const char eadk_app_name[] __attribute__((section(".rodata.eadk_app_name"))) = "SRB2";
 const uint32_t eadk_api_level __attribute__((section(".rodata.eadk_api_level"))) = 0;
 
-#define W EADK_SCREEN_WIDTH
-#define H EADK_SCREEN_HEIGHT
+#define SW EADK_SCREEN_WIDTH
+#define SH EADK_SCREEN_HEIGHT
+/* Rendu interne en 160x120 (tampon 38,4 Ko) puis centré sur l'écran 320x240,
+   pour tenir dans les ~130 Ko de RAM réservés aux apps tierces. */
+#define W 160
+#define H 120
 #define FOCAL 170.0f
 #define HORIZON (H * 45 / 100)
 #define GOAL_Z 1000.0f
@@ -300,7 +304,8 @@ restart: ;
         }
         draw_goal(camx, camy, camz, yaw);
         draw_circle_billboard(px, py + 2.5f, pz, 2.4f, rolling ? rgb(255, 255, 255) : rgb(40, 80, 255), false, camx, camy, camz, yaw);
-        eadk_display_push_rect(eadk_screen_rect, fb);
+        eadk_display_push_rect_uniform(eadk_screen_rect, eadk_color_black);
+        eadk_display_push_rect((eadk_rect_t){(SW - W) / 2, (SH - H) / 2, W, H}, fb);
         draw_text(6, 6, "SRB2 3D", true, eadk_color_white, rgb(20, 40, 90));
         draw_text(6, 30, "anneaux:", false, eadk_color_white, rgb(20, 40, 90));
         draw_int(70, 30, rings, false, rgb(255, 255, 0), rgb(20, 40, 90));
